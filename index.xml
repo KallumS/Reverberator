@@ -27,6 +27,10 @@
         <changelog><![CDATA[First release through ReaPack. A reverb that sends your sound through odd materials instead of a room - chain link fence, ice sheet, tension wire, gong, glass, marble, a wine bottle and more - each a physical model.]]></changelog>
         <source main="main">https://raw.githubusercontent.com/KallumS/Reverberator/497e759419505d1260dd6daabe1d1592847049ce/Reverberator.jsfx</source>
       </version>
+      <version name="1.1" author="kallums" time="2026-12-22T19:47:50Z">
+        <changelog><![CDATA[Themes: Options → Theme shows the window in any of Kalibre's eleven colour themes. What a click changes now fades (Fades in the same menu turns them off). There was no menu for the window, so there's a small Options button at the top.]]></changelog>
+        <source main="main">https://raw.githubusercontent.com/KallumS/Reverberator/974aef5f13015615925b1498a6e1a5b57e8755e9/Reverberator.jsfx</source>
+      </version>
       <metadata>
         <description><![CDATA[{\pard Reverberator\par
 A reverb that sends your sound through odd materials instead of a room, the way a plate reverb sends it through a sheet of steel.\par
