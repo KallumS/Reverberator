@@ -184,7 +184,7 @@ tools/build/gui Reverberator.jsfx out.bgra 760 480 2 1=<material>
 python3 tools/gui_png.py out.bgra 1520 960 out.png   # draw the interface to a PNG
 ```
 
-The plugins are built by `plugin/build.sh` (on a Mac for the real thing;
+On the `plugin` branch, the plugins are built by `plugin/build.sh` (on a Mac for the real thing;
 it also compiles on Linux as a check), and by the workflow in
 `.github/workflows/plugin.yml` on every push, which also runs pluginval and
 clap-validator on them. Pushing a tag such as `v1.0` publishes the zip as a
