@@ -7,7 +7,10 @@
 //
 //   EXTRA_TARGETS=jsfx_state_check plugin/build.sh && plugin/build/jsfx_state_check
 #include <juce_audio_processors/juce_audio_processors.h>
+#include <atomic>
+#include <cmath>
 #include <iostream>
+#include <thread>
 #include "../source/JsfxPlugin.h"
 
 // Counts the parameter changes the plugin reports to the host.
@@ -89,6 +92,57 @@ static float soundCheck()
     return peak;
 }
 
+// A host saves (autosave) and restores while it plays. With Mix at 0 % and
+// Output at -6 dB the plugin is a plain gain, so every sample is known: a block
+// that was silenced, or passed on untouched, because the state had the effect
+// to itself shows up. Returns the number of wrong blocks.
+#if !JucePlugin_IsSynth
+static int saveWhilePlayingCheck(int &saves)
+{
+    std::unique_ptr<juce::AudioProcessor> p(createPluginFilter());
+    auto set = [&](const char *id, float actual) {
+        for (auto *q : p->getParameters())
+            if (auto *w = dynamic_cast<juce::AudioProcessorParameterWithID *>(q))
+                if (w->paramID == id) q->setValue(q->getValueForText(juce::String(actual)));
+    };
+    set("slider2", 0);
+    set("slider12", -6);
+    p->prepareToPlay(48000, 256);
+    const float gain = std::pow(10.0f, -6.0f / 20.0f);
+    std::atomic<bool> stop{false};
+    std::atomic<int> wrong{0}, blocks{0};
+    std::thread audio([&] {
+        juce::AudioBuffer<float> buf(2, 256);
+        juce::MidiBuffer midi;
+        juce::Random rng(3);
+        std::vector<float> in(512);
+        while (!stop) {
+            for (int i = 0; i < 512; ++i)
+                buf.setSample(i / 256, i % 256, in[(size_t)i] = rng.nextFloat() - 0.5f);
+            p->processBlock(buf, midi);
+            bool ok = true;
+            for (int i = 0; i < 512; ++i)
+                ok = ok && std::abs(buf.getSample(i / 256, i % 256) - gain * in[(size_t)i]) < 1e-5f;
+            if (!ok) ++wrong;
+            ++blocks;
+            std::this_thread::sleep_for(std::chrono::microseconds(200));
+        }
+    });
+    while (blocks < 10) std::this_thread::yield();
+    auto end = juce::Time::getMillisecondCounter() + 4000;
+    for (saves = 0; juce::Time::getMillisecondCounter() < end; ++saves) {
+        juce::MemoryBlock s;
+        p->getStateInformation(s);
+        if (saves % 4 == 0) p->setStateInformation(s.getData(), (int)s.getSize());
+    }
+    stop = true;
+    audio.join();
+    std::cout << "saving while playing: " << wrong << " of " << blocks << " blocks wrong over "
+              << saves << " saves" << (wrong ? "  FAILED" : "") << "\n";
+    return wrong;
+}
+#endif
+
 int main()
 {
     juce::ScopedJuceInitialiser_GUI gui;
@@ -101,6 +155,10 @@ int main()
     std::cout << "host changes reported back as the plugin's own: " << echoes
               << (echoes ? "  FAILED" : "") << "\n";
     if (echoes) ++failures;
+#if !JucePlugin_IsSynth
+    int saves = 0;
+    if (saveWhilePlayingCheck(saves)) ++failures;
+#endif
     for (int round = 0; round < 5; ++round) {
         juce::Random rng(1234 + round);
         std::unique_ptr<juce::AudioProcessor> a(createPluginFilter());

@@ -17,7 +17,7 @@ set(PLUG_ID "com.kallums.reverberator")
 set(PLUG_IS_SYNTH FALSE)
 set(PLUG_VST3_CATEGORIES Fx Reverb)
 set(PLUG_CLAP_FEATURES audio-effect reverb stereo)
-set(PLUG_TAIL_SECONDS 30)                   # the longest decays run for minutes
+set(PLUG_TAIL_SECONDS 30)                   # most end well inside this; the longest run for minutes (INSTALL.txt)
 set(PLUG_MIN_W 560)                         # the window's own minimum
 set(PLUG_MIN_H 360)
 set(PLUG_BACKGROUND 0xff23272e)
