@@ -25,6 +25,7 @@ the decisions were made; superseded records stay, marked as such.
 | [0017](0017-text-follows-apple-writing-guidelines.md) | The window's text follows Apple's writing guidelines |
 | [0018](0018-plugins-by-wrapping-the-jsfx.md) | VST3 and CLAP by wrapping the JSFX, not rewriting it |
 | [0019](0019-the-window-in-eleven-themes.md) | The window in eleven themes, and what changes fades |
+| [0020](0020-controls-glide-lengths-stay.md) | Controls glide, line lengths stay, and a new object starts clean |
 
 ## Adding a record
 

@@ -5,7 +5,7 @@
 
 ## Context
 
-`tools/check.py` sweeps all 19 materials through 11 control extremes at
+`tools/check.py` sweeps all 20 materials through 11 control extremes at
 48 kHz, plus defaults at 44.1 and 96 kHz, with hot input (peaks near
 −1 dBFS). Its first criterion — "fail if the output sits at the ceiling" —
 flagged 20 cases, all of which were just loud. The second — "fail if the last
