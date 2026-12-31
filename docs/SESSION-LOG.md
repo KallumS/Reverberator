@@ -528,6 +528,15 @@ above and the plugin decision's line in `docs/adr/README.md`; both are back.
 That decision and the writing one were both numbered 0017: writing keeps
 0017 (it came first), the plugin is 0018. No code was affected.
 
+## 23. Does a broken sample stay in the loops? (23 December 2026)
+
+A review of the family worried that a sample that isn't a number, sent by a
+plug-in before this one, would stay in the feedback loops for good.
+`tools/recovers.py` sends one to each of the 20 materials: it doesn't. JSFX
+turns what isn't a number, and infinity, into 0 each time a value is stored.
+So nothing was changed in the plug-in; the check stays, and GitHub runs it
+with the others (`.github/workflows/check.yml`).
+
 ## 24. An outside review, checked (29 December 2026)
 
 Another service reviewed `629bfa0`. Its two high findings reproduced exactly;

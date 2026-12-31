@@ -40,6 +40,7 @@ tools/gui_png.py       convert gui's raw BGRA output to PNG
 tools/gui_check.py     simulated-mouse tests of the interface (must report 0 failures)
 tools/check.py         loudness table (fails past 0.3 dB), stereo check, trim suggestions, stability sweep
 tools/live_check.py    sliders moved mid-render: material switches, Decay, clicks (0 failures)
+tools/recovers.py      what isn't a number never stays in a material (0 failures)
 tools/render_demos.py  WAV demos of every material
 tools/spectrograms.py  impulse-response spectrogram grid
 tools/test_signals.py  synthesised drum + pluck program
