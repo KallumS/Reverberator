@@ -33,10 +33,11 @@ The material and every knob are saved with the Live set.
 ableton/device.json` writes the `.amxd`, the `.maxpat` and the script bundle
 `Reverberator.js`. The bundle is Middaw's EEL2 runtime and `Reverberator.jsfx` for the window; the gen~ code inside the device is `Reverberator.jsfx` translated by `ableton/kit/jsfx2gen.js` at build time. See `ableton/kit/VENDORED.md`.
 
-`node --test ableton/tests/test_device.js` reads the gen~ code back out of the built device and runs it as JavaScript beside Middaw's runtime running `Reverberator.jsfx`: all twenty materials, sample for sample, within 10⁻⁶ (they agree to about 3 × 10⁻⁸). It also checks the window draws and answers clicks, every slider reaches gen~ once and again when it moves, and the state comes back. `node ableton/window.js` redraws the picture above from the device's own drawing code (it needs Playwright's Chromium).
+`node --test ableton/tests/test_device.js` reads the gen~ code back out of the built device and runs it as JavaScript beside Middaw's runtime running `Reverberator.jsfx`: all twenty materials, sample for sample, within 10⁻⁶ (they agree to about 3 × 10⁻⁸). It moves controls while sound plays too: a material sounds the same after another as it does fresh, Decay does what it says, the smooth controls don't click, and gen~ still matches the runtime. It also checks the window draws and answers clicks, every slider reaches gen~ once and again when it moves, and the state comes back. `node ableton/window.js` redraws the picture above from the device's own drawing code (it needs Playwright's Chromium).
 
 ## Limits
 
+- **There is no Options button**, so no themes or fades: its colours are Live's.
 - **It has not been opened in Live yet.** It is tested in Node against a stand-in for Max and the Live Object Model; nothing has run in Max. If the `.amxd` will not open, open `Reverberator.maxpat` in Max and save it as a device.
 - **gen~ has not compiled this code yet.** The tests run the very text in the device as JavaScript and match Middaw's runtime to within 10⁻⁷, but only Max can say gen~ accepts it. If it does not, the Max window names the line; `ableton/kit/jsfx2gen.js` is where to fix it.
 - The window's controls are not Live parameters, so they cannot be automated or mapped; they are saved with the set.

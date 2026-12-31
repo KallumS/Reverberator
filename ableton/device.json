@@ -18,7 +18,8 @@
     "kit/runtime/jsfx.js",
     "kit/gfx.js",
     "kit/live.js",
-    "kit/jsfx_device.js"
+    "kit/jsfx_device.js",
+    "look.js"
   ],
   "memory": 524288
 }
