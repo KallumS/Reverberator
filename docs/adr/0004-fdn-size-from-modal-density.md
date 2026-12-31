@@ -22,6 +22,7 @@ discrete echoes, not a wash. And very long networks cost memory.
 
 Set the FDN's total delay to the material's modal density (orthotropic form
 for the tin roof), then cap it at **0.3 × the low-frequency T60** and at 3 s.
+That T60 is the object's own, scaled by Size but not by Decay (0020).
 The cap reflects the physics: once damping makes neighbouring modes overlap,
 extra density is inaudible.
 

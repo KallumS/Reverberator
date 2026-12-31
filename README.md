@@ -42,8 +42,7 @@ compiling, no installer.
 **With ReaPack** (easiest, and it keeps it up to date): Extensions ->
 ReaPack -> Import repositories, paste
 `https://raw.githubusercontent.com/KallumS/Reverberator/main/index.xml`,
-then Browse packages, find Reverberator and Install. That link only works
-once this has been merged into the main branch.
+then Browse packages, find Reverberator and Install.
 
 **By hand:**
 
@@ -71,6 +70,15 @@ Tip: like any reverb, it works best on its own track fed by sends, with
   Teal lines are strings and air columns with their overtones; teal bands are
   the ice's dispersive paths; the purple band is the dense wash of
   resonances too many to draw. The green meters show the reverb's level.
+- **Options → Theme**: the window in any of Kalibre's twenty colour themes:
+  Midnight Yellow (as it always was), Violet Lime, Crimson Night, Obsidian,
+  Silver Lagoon, Cobalt Flare, Emerald Glow, Ember Gold, Frostbite, Copper
+  Tide, Plum Gold, Pebble Lemon, Graphite Tangerine, Gunmetal Blue, Slate
+  Mint, Ink Azure, Chalk Apricot, Concrete Green, Steel Turquoise and Linen
+  Meadow. Silver Lagoon, Pebble Lemon, Chalk Apricot, Concrete Green and Linen
+  Meadow are the light ones.
+- What a click changes in the window passes from how it was to how it is,
+  instead of jumping. **Fades** in the same menu turns them off.
 
 All controls can still be automated: in REAPER, click **Param** in the FX
 window, or add envelopes as usual. If you embed the plugin in the track or
@@ -179,7 +187,7 @@ tools/build/gui Reverberator.jsfx out.bgra 760 480 2 1=<material>
 python3 tools/gui_png.py out.bgra 1520 960 out.png   # draw the interface to a PNG
 ```
 
-The plugins are built by `plugin/build.sh` (on a Mac for the real thing;
+On the `plugin` branch, the plugins are built by `plugin/build.sh` (on a Mac for the real thing;
 it also compiles on Linux as a check), and by the workflow in
 `.github/workflows/plugin.yml` on every push, which also runs pluginval and
 clap-validator on them. Pushing a tag such as `v1.0` publishes the zip as a

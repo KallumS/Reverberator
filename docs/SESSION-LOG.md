@@ -528,6 +528,36 @@ above and the plugin decision's line in `docs/adr/README.md`; both are back.
 That decision and the writing one were both numbered 0017: writing keeps
 0017 (it came first), the plugin is 0018. No code was affected.
 
+## 23. Does a broken sample stay in the loops? (23 December 2026)
+
+A review of the family worried that a sample that isn't a number, sent by a
+plug-in before this one, would stay in the feedback loops for good.
+`tools/recovers.py` sends one to each of the 20 materials: it doesn't. JSFX
+turns what isn't a number, and infinity, into 0 each time a value is stored.
+So nothing was changed in the plug-in; the check stays, and GitHub runs it
+with the others (`.github/workflows/check.yml`).
+
+## 24. An outside review, checked (29 December 2026)
+
+Another service reviewed `629bfa0`. Its two high findings reproduced exactly;
+its Decay finding was wider than it said. Decisions in ADR 0020.
+
+- `tools/render` takes changes mid-render (`@frame:slider=value`), and
+  `tools/live_check.py` uses it. On the old version 44 failures, now 0.
+- After a switch a material now matches a fresh one to about −180 dB (foil
+  aside: its crinkles are random).
+- T60 at 10 / 100 / 400 % Decay: foil 0.17 / 0.33 / 0.35 s before, 0.17 / 0.33 /
+  1.09 after; tin roof 0.11 / 1.55 / 6.43, now 0.18 / 1.55 / 6.03. Foil's 10 %
+  is its crinkles, which follow the input's envelope and not Decay.
+- `check.py`: a failed or short render stops it instead of being measured from
+  the last one's file; loudness off by 0.3 dB fails; left-only, right-only and
+  opposite-polarity input added (a fully opposite signal leaves the two tubes
+  silent: they have no dense field, and are driven by left + right). The sweep
+  runs several renders at once.
+- `build_host.sh` pins ysfx to the plugin's revision, and builds the window
+  tool on a Mac without FreeType.
+- Not heard by anyone yet, and not tried in REAPER.
+
 ## 2026-11-10 - Ableton Live device
 
 The user is switching to Ableton and asked for each REAPER project as Max for Live, one branch per repository (branch `ableton`). `ableton/kit/jsfx2gen.js` translates the JSFX's DSP to gen~; the window is the JSFX's own, on Middaw's runtime, driving gen~. Five tests in Node, including all twenty materials matched sample for sample against the runtime. Not done: opening it in Live, which is also the first time gen~ will compile the code.
@@ -548,3 +578,12 @@ The shared kit (`ableton/kit/`) was brought level with Midi Variator's, where th
 
 - This device only reads from the Live set, so nothing it does changes; the bundle is rebuilt because it carries the file.
 - Not opened in Live: tested in Node on a stand-in for Max and Live.
+
+## 2026-12-31 - The Ableton device brought to 1.4
+
+`main` merged into `ableton`, which had stood at version 1.0. The device had every fault the review found (section 24), measured on the gen~ code it carried: a Steel Handpan at 155.4 Hz after Cling Film, not 146.9; foil at 400 % Decay hardly longer than at 100 %; PVC Pipe at 126 and 117 Hz, not 111 and 103; and clicks from Low Cut and High Cut. Translated from 1.4, it has none of them.
+
+- Five tests added to `ableton/tests/test_device.js`. Four fail on the old device: the switch of material, Decay, the clicks and the window. The fifth holds gen~ to the runtime while controls move; the old device passes it, as its translation was faithful.
+- The window has no Options button, themes or fades (0021).
+- The picture was made with sharp, as this Mac has no Chromium for Playwright.
+- Not done: opening it in Live, or listening to it.
