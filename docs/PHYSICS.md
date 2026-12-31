@@ -204,14 +204,15 @@ percentage of real time.
 
 ## 4. Loudness
 
-Each engine is normalised to unit impulse-response energy — exactly, using the
+Each engine is normalised towards unit impulse-response energy, using the
 closed form for a loop whose only non-allpass element is a one-pole,
 
     E = b² / sqrt( (1 + p² − b²)² − 4p² )
 
 (the frequency average of |H|² / (1 − |H|²)), and for the FDN with a measured
-factor of 0.65. The per-material weights between engines are therefore true
-power proportions. A final per-material trim, measured with `tools/check.py`,
+factor of 0.65. Measured, the waveguides come out at 0.93–0.97 of it, the
+modes at about 1 and the FDN at 0.48–0.77 (ADR 0007), so the per-material
+weights between engines are close to power proportions, not exactly them. A final per-material trim, measured with `tools/check.py`,
 brings every material to the same loudness (−24 LUFS for the −6 dBFS-peak test
 program). The normalisation is computed at the default Decay and Brightness, so
 those controls still make the reverb louder or quieter the way a real one does.

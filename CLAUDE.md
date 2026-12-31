@@ -37,7 +37,8 @@ tools/inspect.cpp      dump plugin variables/memory after N blocks
 tools/gui.cpp          run @gfx headlessly: draw to an image, simulate mouse, print sliders/vars
 tools/gui_png.py       convert gui's raw BGRA output to PNG
 tools/gui_check.py     simulated-mouse tests of the interface (must report 0 failures)
-tools/check.py         loudness table, trim suggestions, stability sweep
+tools/check.py         loudness table (fails past 0.3 dB), stereo check, trim suggestions, stability sweep
+tools/live_check.py    sliders moved mid-render: material switches, Decay, clicks (0 failures)
 tools/recovers.py      what isn't a number never stays in a material (0 failures)
 tools/render_demos.py  WAV demos of every material
 tools/spectrograms.py  impulse-response spectrogram grid
@@ -66,7 +67,9 @@ Both are the user's, and both were used as physics references:
 ```bash
 tools/build_host.sh                       # ~30 s, needs cmake + g++
 python3 tools/check.py --no-sweep         # ~1 min: loudness/peak/CPU/T60 table
-python3 tools/check.py                    # ~10 min: + 20 materials x 11 extremes x 3 sample rates
+python3 tools/check.py                    # + the sweep, 260 renders: 20 materials x 11 extremes at 48 kHz, defaults at 44.1 and 96
+python3 tools/check.py --sweep-only       # the sweep alone
+python3 tools/live_check.py               # ~1 min: controls moved while it plays; after any change to the engines
 python3 tools/check.py --trims --no-sweep # after any physics change
 python3 tools/gui_check.py                # ~10 s: after any change to @gfx
 plugin/build.sh                           # VST3 + CLAP into plugin/out (~10 min first time)
@@ -185,6 +188,14 @@ committed: they are REAPER's documents). Points that matter here:
 - Allocation happens only when Material, Size or Tuning change. Pass 2 must
   create waveguides and modes in exactly the same order as pass 1; it reuses
   their buffers by index. ADR 0011.
+- **Nothing Decay or Brightness changes may change a line's length for want of
+  room**: the losses are fitted to the length asked for, so a clamped line
+  decays, or is tuned, wrong. Network lengths come from Size only.
+- **State outside the pool is cleared in `rebuild(1)`.** A new engine variable
+  that lasts from sample to sample goes in that list, or one material leaks
+  into the next.
+- **A control that isn't a rebuild glides**: set a target in `update_io()` and
+  move to it in `@sample` (`rat_g`, `cut_n`, `loss_move`, `pd_x`). ADR 0020.
 
 ## Measurement traps
 

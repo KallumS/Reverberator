@@ -173,7 +173,9 @@ function wg_make() local(p, fa, fb, Ta, Tb, wa, wb, a, t60a, t60b, ga, gb, w1, r
     );
 
     do_alloc ? (
-      len = N + 8;
+      // a brighter or longer decay makes the loss filter's own delay smaller,
+      // and the line takes up the difference: leave room for all of it
+      len = N + 8 + ceil(op_p/(1 - op_p));
       st = 2*wg_M*wg_K;
       (pool_ptr + len < POOL_END && dpool + st < DPOOL_END) ? (
         p[0] = pool_ptr; p[1] = len; p[2] = 0; pool_ptr += len;
@@ -186,7 +188,7 @@ function wg_make() local(p, fa, fb, Ta, Tb, wa, wb, a, t60a, t60b, ga, gb, w1, r
 
     !(do_alloc && alloc_full) ? (
       p[3] = N; p[4] = c;
-      p[7] = op_b*wg_sign; p[8] = op_p;
+      p[21] = op_b*wg_sign; p[22] = op_p;    // the loss filter's targets; it runs on p[7], p[8]
       p[10] = wg_M; p[11] = a; p[12] = wg_K;
       p[14] = wg_gin; p[15] = wg_pl; p[16] = wg_pr;
       p[17] = loop_energy(op_b, op_p);
@@ -367,8 +369,10 @@ function fdn_setup(total, t60lo, t60hi, ratio, spread) local(i, fp, tot, sum, fb
   t60a = t60lo*tsc;
   fdn_disp_t60 = t60a; fdn_disp_dens = total/fsc;    // for the GUI
   // modal overlap: once modes overlap there is no point in a longer network,
-  // and the lines must stay short against the decay or it sounds like echoes
-  tot = min(total/fsc, 0.3*t60a); tot = max(0.004, min(3.0, tot));
+  // and the lines must stay short against the decay or it sounds like echoes.
+  // The decay meant is the object's own (Size, not the Decay control): the lines
+  // are allocated once, and the losses below must be fitted to the length that runs
+  tot = min(total/fsc, 0.3*t60lo*size_); tot = max(0.004, min(3.0, tot));
   fb = min(4000*fsc, 0.4*srate); wb = 2*$pi*fb/srate;
   sum = 0; i = 0;
   loop(8, FDN_TMP[i] = exp(spread*0.8*(i - 3.5)/3.5); sum += FDN_TMP[i]; i += 1;);
@@ -393,7 +397,8 @@ function fdn_setup(total, t60lo, t60hi, ratio, spread) local(i, fp, tot, sum, fb
       fdn_on = fdn_ok1;
       N = min(N, fp[1] - 2);
     );
-    fp[3] = N; fp[4] = op_b; fp[5] = op_p; fp[7] = M; fp[8] = a;
+    fp[3] = N; fp[11] = op_b; fp[12] = op_p; fp[7] = M;   // targets; it runs on fp[4], fp[5]
+    fp[8] = a;
     fp[10] = loop_energy(op_b, op_p);
     fp += FDN_STRIDE; i += 1;
   );
@@ -843,7 +848,20 @@ function bq_hp(o, fc, q) local(w, al, cw, a0)
   w = 2*$pi*min(fc, 0.45*srate)/srate; al = sin(w)/(2*q); cw = cos(w); a0 = 1 + al;
   o[0] = (1 + cw)/2/a0; o[1] = -(1 + cw)/a0; o[2] = (1 + cw)/2/a0; o[3] = -2*cw/a0; o[4] = (1 - al)/a0;
 );
-BIQ = 3300;   // coefficient blocks: 0 wg lp, 5 user lowcut, 10 user highcut
+function bq_off(o) ( o[0] = 1; o[1] = o[2] = o[3] = o[4] = 0; );
+BIQ = 3300;   // coefficient blocks: 0 wg lp, 5/10 user low/high cut (targets), 15/20 the same, running
+
+// Decay and Brightness change every loop's loss filter. Move them there over
+// a few hundredths of a second (k < 1), or at once for a new object (k = 1): a
+// step in a loop's gain is a step in the sound. A one-pole between two that
+// lose energy loses energy too, so the loops stay stable on the way.
+function loss_move(k) local(p)
+(
+  p = WG_BASE;
+  loop(n_wg, p[7] += (p[21] - p[7])*k; p[8] += (p[22] - p[8])*k; p += WG_STRIDE;);
+  p = FDN_BASE;
+  loop(8, p[4] += (p[11] - p[4])*k; p[5] += (p[12] - p[5])*k; p += FDN_STRIDE;);
+);
 
 function rebuild(alloc) local(dm)
 (
@@ -864,6 +882,13 @@ function rebuild(alloc) local(dm)
     memset(DPOOL0, 0, DPOOL_END - DPOOL0);
     pool_hi = pool_ptr;
     memset(FDN_TMP, 0, 8);
+    // what the engines remember outside the pool goes with it: a pitch bend,
+    // shimmer or rattle left by one material must not reach the next, which may
+    // never update it. The input and output filters follow the sound: they stay
+    glide_d = env_b = shim = sq1 = rat = rdz1 = 0;
+    wq1x1 = wq1x2 = wq1y1 = wq1y2 = wq2x1 = wq2x2 = wq2y1 = wq2y2 = 0;
+    fh_y = fh_x1 = 0;
+    snap = 1;
   );
   engine_norms();
 
@@ -873,6 +898,7 @@ function rebuild(alloc) local(dm)
     do_alloc = 0; tsc = size_*dm; bm = 2^(slider5/50);
     setup_material();
   );
+  alloc ? ( loss_move(1); loss_n = 0; ) : loss_n = floor(0.4*srate);
 
   ihp_c = hp1(in_hp); ilp_c = lp1(in_lp);
   fhp_c = hp1(fdn_hp);
@@ -889,17 +915,23 @@ function update_io()
   wet_t = min(1, 2*mix_t); dry_t = min(1, 2*(1 - mix_t));
   outg_t = 10^(slider12/20);
   wid_t = slider9/100;
-  pd_n = floor(slider7*0.001*srate);
+  pd_t = floor(slider7*0.001*srate);
   drive = slider8/100;
-  rat_g = rat_amt*rat_ref*(0.3 + 12*drive + 30*drive*drive);
-  rat_og = 1/sqrt(1 + 0.5*rat_g);
+  rat_gt = rat_amt*rat_ref*(0.3 + 12*drive + 30*drive*drive);
   crk_rate = crk_amt*(0.2 + 2*drive)*1500/srate;
-  shim_g = shim_amt*1.2*drive*drive;
-  glide_k = 0.08*glide_amt*(0.2 + drive);
-  bq_hp(BIQ + 5, slider10, 0.707);
-  bq_lp(BIQ + 10, slider11, 0.707);
+  shim_gt = shim_amt*1.2*drive*drive;
+  glide_kt = 0.08*glide_amt*(0.2 + drive);
+  // The cuts' targets; "off" is the filter that passes everything. @sample
+  // slides the running coefficients to them (any mix of two stable biquads is
+  // stable), and the filters run even when off, so they never start cold.
   lc_on = slider10 > 20.5; hc_on = slider11 < 19999;
+  lc_on ? bq_hp(BIQ + 5, slider10, 0.707) : bq_off(BIQ + 5);
+  hc_on ? bq_lp(BIQ + 10, slider11, 0.707) : bq_off(BIQ + 10);
+  cut_n = floor(0.4*srate);
 );
+// Jump to the targets: nothing has sounded yet, or a new object has been built.
+function snap_drive() ( rat_g = rat_gt; shim_g = shim_gt; glide_k = glide_kt; rat_og = 1/sqrt(1 + 0.5*rat_g); );
+function snap_cuts() ( memcpy(BIQ + 15, BIQ + 5, 10); cut_n = 0; );
 
 // Everything a parameter change needs. Called from @slider, and from @block
 // when the GUI has moved a slider (JSFX does not run @slider for those).
@@ -913,7 +945,11 @@ function apply_params()
   last_mat = slider1|0; last_size = slider3; last_tune = slider6;
   last_decay = slider4; last_bright = slider5;
   update_io();
-  mix_s < 0 ? ( wet_s = wet_t; dry_s = dry_t; outg_s = outg_t; wid_s = wid_t; mix_s = 0; );
+  snap ? ( snap_drive(); snap = 0; );
+  mix_s < 0 ? (
+    wet_s = wet_t; dry_s = dry_t; outg_s = outg_t; wid_s = wid_t; mix_s = 0;
+    pd_n = pd_t; pd_x = 0; snap_cuts();
+  );
 );
 
 // ---------------------------------------------------------------------------
@@ -1262,6 +1298,7 @@ apply_params();
 @block
 
 sm = 1 - exp(-1/(0.02*srate));
+pd_step = 1/(0.02*srate);
 ui_changed ? ( ui_changed = 0; apply_params(); );
 mtr_dec = exp(-1/(0.3*srate));
 
@@ -1269,6 +1306,13 @@ mtr_dec = exp(-1/(0.3*srate));
 
 wet_s += (wet_t - wet_s)*sm; dry_s += (dry_t - dry_s)*sm;
 outg_s += (outg_t - outg_s)*sm; wid_s += (wid_t - wid_s)*sm;
+rat_g += (rat_gt - rat_g)*sm; shim_g += (shim_gt - shim_g)*sm; glide_k += (glide_kt - glide_k)*sm;
+rat_g != rat_gt ? rat_og = 1/sqrt(1 + 0.5*rat_g);
+loss_n > 0 ? ( loss_n -= 1; loss_move(loss_n > 0 ? sm : 1); );
+cut_n > 0 ? (
+  cut_n -= 1; o = BIQ + 15;
+  cut_n > 0 ? loop(10, o[0] += (o[-10] - o[0])*sm; o += 1;) : snap_cuts();
+);
 
 inL = spl0; inR = spl1;
 
@@ -1276,6 +1320,13 @@ inL = spl0; inR = spl1;
 pdL[pd_w] = inL; pdR[pd_w] = inR;
 rp = pd_w - pd_n; rp < 0 ? rp += pd_len;
 xL = pdL[rp]; xR = pdR[rp];
+// a new pre-delay: fade from the old tap to the new one over 20 ms, one move at a time
+pd_x == 0 && pd_t != pd_n ? ( pd_m = pd_t; pd_x = pd_step; );
+pd_x > 0 ? (
+  rp = pd_w - pd_m; rp < 0 ? rp += pd_len;
+  xL += (pdL[rp] - xL)*pd_x; xR += (pdR[rp] - xR)*pd_x;
+  pd_x += pd_step; pd_x >= 1 ? ( pd_x = 0; pd_n = pd_m; );
+);
 pd_w += 1; pd_w >= pd_len ? pd_w = 0;
 
 // ---- the transducer driving the material: mono drive plus a side component
@@ -1416,16 +1467,12 @@ olL += olp_c*(wL - olL); wL = olL;
 olR += olp_c*(wR - olR); wR = olR;
 
 // user low/high cut
-lc_on ? (
-  o = BIQ + 5;
-  t = o[0]*wL + o[1]*lcxL1 + o[2]*lcxL2 - o[3]*lcyL1 - o[4]*lcyL2; lcxL2 = lcxL1; lcxL1 = wL; lcyL2 = lcyL1; lcyL1 = t; wL = t;
-  t = o[0]*wR + o[1]*lcxR1 + o[2]*lcxR2 - o[3]*lcyR1 - o[4]*lcyR2; lcxR2 = lcxR1; lcxR1 = wR; lcyR2 = lcyR1; lcyR1 = t; wR = t;
-);
-hc_on ? (
-  o = BIQ + 10;
-  t = o[0]*wL + o[1]*hcxL1 + o[2]*hcxL2 - o[3]*hcyL1 - o[4]*hcyL2; hcxL2 = hcxL1; hcxL1 = wL; hcyL2 = hcyL1; hcyL1 = t; wL = t;
-  t = o[0]*wR + o[1]*hcxR1 + o[2]*hcxR2 - o[3]*hcyR1 - o[4]*hcyR2; hcxR2 = hcxR1; hcxR1 = wR; hcyR2 = hcyR1; hcyR1 = t; wR = t;
-);
+o = BIQ + 15;
+t = o[0]*wL + o[1]*lcxL1 + o[2]*lcxL2 - o[3]*lcyL1 - o[4]*lcyL2; lcxL2 = lcxL1; lcxL1 = wL; lcyL2 = lcyL1; lcyL1 = t; wL = t;
+t = o[0]*wR + o[1]*lcxR1 + o[2]*lcxR2 - o[3]*lcyR1 - o[4]*lcyR2; lcxR2 = lcxR1; lcxR1 = wR; lcyR2 = lcyR1; lcyR1 = t; wR = t;
+o = BIQ + 20;
+t = o[0]*wL + o[1]*hcxL1 + o[2]*hcxL2 - o[3]*hcyL1 - o[4]*hcyL2; hcxL2 = hcxL1; hcxL1 = wL; hcyL2 = hcyL1; hcyL1 = t; wL = t;
+t = o[0]*wR + o[1]*hcxR1 + o[2]*hcxR2 - o[3]*hcyR1 - o[4]*hcyR2; hcxR2 = hcxR1; hcxR1 = wR; hcyR2 = hcyR1; hcyR1 = t; wR = t;
 
 // width, trim
 mid = 0.5*(wL + wR)*trim_g; sid = 0.5*(wL - wR)*wid_s*trim_g;

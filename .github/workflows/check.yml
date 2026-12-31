@@ -29,6 +29,9 @@ jobs:
       - name: Every material's loudness
         run: |
           python3 tools/check.py --no-sweep
+      - name: Controls moved while it plays
+        run: |
+          python3 tools/live_check.py
       - name: The window
         run: |
           python3 tools/gui_check.py
