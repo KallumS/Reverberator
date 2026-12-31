@@ -572,6 +572,13 @@ The user asked for the Ableton versions to look like Ableton, using the Ableton-
 - `kit/test/palette_suite.js`: every word 7:1 on every surface, edges 3:1, the greys neutral, the house scheme translated without losing a contrast. Each rule was broken on purpose; the yellow-shade rule was missed at first (the check only asked that the shade was lighter) and now asks that it is amber.
 - Not done: opening it in Live.
 
+## 2026-12-31 - The Ableton kit: changes are whole
+
+The shared kit (`ableton/kit/`) was brought level with Midi Variator's, where the reasons are recorded (its decision 0019, "In Live too, a change is whole"). A change to the Live set is now checked and, if Live refuses part of it, all taken back. Writing into the open clip leaves muted notes and notes outside the loop alone.
+
+- This device only reads from the Live set, so nothing it does changes; the bundle is rebuilt because it carries the file.
+- Not opened in Live: tested in Node on a stand-in for Max and Live.
+
 ## 2026-12-31 - The Ableton device brought to 1.4
 
 `main` merged into `ableton`, which had stood at version 1.0. The device had every fault the review found (section 24), measured on the gen~ code it carried: a Steel Handpan at 155.4 Hz after Cling Film, not 146.9; foil at 400 % Decay hardly longer than at 100 %; PVC Pipe at 126 and 117 Hz, not 111 and 103; and clicks from Low Cut and High Cut. Translated from 1.4, it has none of them.
