@@ -536,3 +536,24 @@ plug-in before this one, would stay in the feedback loops for good.
 turns what isn't a number, and infinity, into 0 each time a value is stored.
 So nothing was changed in the plug-in; the check stays, and GitHub runs it
 with the others (`.github/workflows/check.yml`).
+
+## 24. An outside review, checked (29 December 2026)
+
+Another service reviewed `629bfa0`. Its two high findings reproduced exactly;
+its Decay finding was wider than it said. Decisions in ADR 0020.
+
+- `tools/render` takes changes mid-render (`@frame:slider=value`), and
+  `tools/live_check.py` uses it. On the old version 44 failures, now 0.
+- After a switch a material now matches a fresh one to about −180 dB (foil
+  aside: its crinkles are random).
+- T60 at 10 / 100 / 400 % Decay: foil 0.17 / 0.33 / 0.35 s before, 0.17 / 0.33 /
+  1.09 after; tin roof 0.11 / 1.55 / 6.43, now 0.18 / 1.55 / 6.03. Foil's 10 %
+  is its crinkles, which follow the input's envelope and not Decay.
+- `check.py`: a failed or short render stops it instead of being measured from
+  the last one's file; loudness off by 0.3 dB fails; left-only, right-only and
+  opposite-polarity input added (a fully opposite signal leaves the two tubes
+  silent: they have no dense field, and are driven by left + right). The sweep
+  runs several renders at once.
+- `build_host.sh` pins ysfx to the plugin's revision, and builds the window
+  tool on a Mac without FreeType.
+- Not heard by anyone yet, and not tried in REAPER.

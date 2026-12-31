@@ -38,8 +38,7 @@ compiling, no installer.
 **With ReaPack** (easiest, and it keeps it up to date): Extensions ->
 ReaPack -> Import repositories, paste
 `https://raw.githubusercontent.com/KallumS/Reverberator/main/index.xml`,
-then Browse packages, find Reverberator and Install. That link only works
-once this has been merged into the main branch.
+then Browse packages, find Reverberator and Install.
 
 **By hand:**
 
