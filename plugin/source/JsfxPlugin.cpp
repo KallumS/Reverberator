@@ -152,6 +152,7 @@ JsfxProcessor::JsfxProcessor()
         m_error = "The plugin couldn’t load " + path.getFileName() + ".";
 
     if (ok) {
+        m_hasSerialize = ysfx_has_section(m_fx, ysfx_section_serialize);
         ysfx_set_sample_rate(m_fx, 44100);
         ysfx_set_block_size(m_fx, 512);
         ysfx_init(m_fx);
@@ -226,12 +227,29 @@ void JsfxProcessor::applyHostChanges()
     }
 }
 
+bool JsfxProcessor::audioRunning() const
+{
+    auto last = m_lastBlock.load();
+    return last != 0 && juce::Time::getMillisecondCounter() - last < 500;
+}
+
 void JsfxProcessor::processBlock(juce::AudioBuffer<float> &buffer, juce::MidiBuffer &midi)
 {
     juce::ScopedNoDenormals noDenormals;
-    const juce::ScopedTryLock sl(m_lock);
-    if (!sl.isLocked() || !m_error.isEmpty()) {
+    if (!m_error.isEmpty()) {
         buffer.clear();
+        midi.clear();
+        return;
+    }
+    m_lastBlock.store(juce::jmax<juce::uint32>(1, juce::Time::getMillisecondCounter()));
+    const juce::ScopedTryLock sl(m_lock);
+    if (!sl.isLocked()) {
+        // The message thread has the effect. A JSFX without @serialize is only
+        // ever held while no audio runs, so this is at most the first block
+        // after a stop. An effect lets the sound through rather than cut it.
+#if JucePlugin_IsSynth
+        buffer.clear();
+#endif
         midi.clear();
         return;
     }
@@ -288,6 +306,13 @@ void JsfxProcessor::pollScript()
 {
     if (!m_error.isEmpty()) return;
 
+    // Changes wait for the audio thread; with none running, make them here, so
+    // the window shows a project loaded while the host is stopped.
+    if (!m_hasSerialize && !audioRunning()) {
+        const juce::ScopedLock sl(m_lock);
+        applyHostChanges();
+    }
+
     for (uint8_t g = 0; g < ysfx_max_slider_groups; ++g) {
         uint64_t bits = m_scriptChanged[g].exchange(0);
         for (int b = 0; bits && b < 64; ++b, bits >>= 1) {
@@ -295,6 +320,7 @@ void JsfxProcessor::pollScript()
             int i = g * 64 + b;
             SliderParameter *p = m_params[(size_t)i];
             if (!p) continue;
+            if (m_hostChanged[g].load() & ysfx_slider_mask((uint32_t)i, g)) continue;   // the host's is newer
             double v = ysfx_slider_get_value(m_fx, (uint32_t)i);
             if (v != p->sliderValue()) {
                 p->syncing = true;
@@ -338,11 +364,27 @@ void JsfxProcessor::pollScript()
 //==============================================================================
 // The project keeps every slider and the JSFX's own @serialize data, as
 // REAPER does, plus the window's size.
+//
+// Reading or writing @serialize data needs the effect to itself, which the
+// audio thread can't wait for. A JSFX without any (Reverberator) is only its
+// sliders: they are saved from the parameters and restored as host changes,
+// which the audio thread picks up, so a save never touches the sound.
 void JsfxProcessor::getStateInformation(juce::MemoryBlock &dest)
 {
     if (!m_error.isEmpty()) return;
     ysfx_state_u state;
-    {
+    juce::ValueTree values("sliders");
+    if (!m_hasSerialize) {
+        for (int i = 0; i < ysfx_max_sliders; ++i) {
+            SliderParameter *p = m_params[(size_t)i];
+            if (!p) continue;
+            // moved in the window and not yet told to the host: the effect's is newer
+            uint8_t g = ysfx_fetch_slider_group_index((uint32_t)i);
+            bool moved = (m_scriptChanged[g].load() & ~m_hostChanged[g].load() & ysfx_slider_mask((uint32_t)i, g)) != 0;
+            values.setProperty(juce::String(i), moved ? (double)ysfx_slider_get_value(m_fx, (uint32_t)i)
+                                                      : p->sliderValue(), nullptr);
+        }
+    } else {
         const juce::ScopedLock sl(m_lock);
         applyHostChanges();          // a host may set parameters and save before any audio runs
         state.reset(ysfx_save_state(m_fx));
@@ -351,12 +393,12 @@ void JsfxProcessor::getStateInformation(juce::MemoryBlock &dest)
     root.setProperty("version", 1, nullptr);
     root.setProperty("editorWidth", editorWidth, nullptr);
     root.setProperty("editorHeight", editorHeight, nullptr);
-    if (state) {
-        juce::ValueTree sliders("sliders");
+    if (state)
         for (uint32_t i = 0; i < state->slider_count; ++i)
-            sliders.setProperty(juce::String(state->sliders[i].index), state->sliders[i].value, nullptr);
-        root.addChild(sliders, -1, nullptr);
-        root.setProperty("data", juce::Base64::toBase64(state->data, state->data_size), nullptr);
+            values.setProperty(juce::String(state->sliders[i].index), state->sliders[i].value, nullptr);
+    if (state || !m_hasSerialize) {
+        root.addChild(values, -1, nullptr);
+        root.setProperty("data", state ? juce::Base64::toBase64(state->data, state->data_size) : juce::String(), nullptr);
     }
     juce::MemoryOutputStream stream(dest, false);
     root.writeToStream(stream);
@@ -370,8 +412,25 @@ void JsfxProcessor::setStateInformation(const void *data, int size)
     editorWidth = root.getProperty("editorWidth", 0);
     editorHeight = root.getProperty("editorHeight", 0);
 
-    std::vector<ysfx_state_slider_t> sliders;
     juce::ValueTree st = root.getChildWithName("sliders");
+    if (!m_hasSerialize) {
+        for (auto &bits : m_scriptChanged) bits.store(0);
+        for (int i = 0; i < ysfx_max_sliders; ++i) {
+            SliderParameter *p = m_params[(size_t)i];
+            if (!p) continue;
+            const juce::var *v = st.getPropertyPointer(juce::String(i));
+            p->setSliderValue(v ? (double)*v : p->toYsfx(p->getDefaultValue()));
+            markHostChange(i);
+        }
+        if (!audioRunning()) {
+            const juce::ScopedLock sl(m_lock);
+            applyHostChanges();
+        }
+        updateHostDisplay(juce::AudioProcessorListener::ChangeDetails().withProgramChanged(true));
+        return;
+    }
+
+    std::vector<ysfx_state_slider_t> sliders;
     for (int i = 0; i < ysfx_max_sliders; ++i)
         if (const juce::var *v = st.getPropertyPointer(juce::String(i)))
             sliders.push_back({(uint32_t)i, (ysfx_real)(double)*v});

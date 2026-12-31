@@ -13,3 +13,8 @@ Reverberator — VST3 and CLAP plugins for macOS (Apple Silicon and Intel)
 The plugin runs the same Reverberator you use in REAPER (the .jsfx inside it is
 identical), with the same window. Every control is also a parameter your DAW
 can automate.
+
+Exporting long reverbs: the plugin tells your DAW its sound lasts up to 30
+seconds after the music stops. With Size and Decay turned far up, some
+materials (the strings and the gong above all) ring for minutes. If the end of
+an export is cut off, extend the export range past the last note by hand.

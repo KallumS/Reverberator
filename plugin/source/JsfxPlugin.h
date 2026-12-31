@@ -61,11 +61,14 @@ private:
     void timerCallback() override;
     void syncParameterFromSlider(int slider);
     void applyHostChanges();
+    bool audioRunning() const;
     juce::File writeJsfx();
 
     ysfx_t *m_fx = nullptr;
     juce::String m_error;
     juce::CriticalSection m_lock;  // the effect: audio thread vs state calls
+    bool m_hasSerialize = false;   // the JSFX keeps data of its own in a project
+    std::atomic<juce::uint32> m_lastBlock{0};  // when audio last ran (ms counter; 0 = never)
     std::array<SliderParameter *, ysfx_max_sliders> m_params{};
     std::array<std::atomic<uint64_t>, ysfx_max_slider_groups> m_hostChanged{};
     std::array<std::atomic<uint64_t>, ysfx_max_slider_groups> m_scriptChanged{};
