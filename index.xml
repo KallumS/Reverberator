@@ -39,6 +39,10 @@
         <changelog><![CDATA[Twenty themes to choose from now: Porcelain is gone. Whichever other theme you use stays as it is.]]></changelog>
         <source main="main">https://raw.githubusercontent.com/KallumS/Reverberator/a38eadd823f430a5c6e7e55264a64e0da9c05077/Reverberator.jsfx</source>
       </version>
+      <version name="1.4" author="kallums" time="2026-12-31T11:55:18Z">
+        <changelog><![CDATA[Decay, Brightness, Pre-Delay, Drive, Low Cut and High Cut glide when you move them while sound plays, so they no longer click. A new material starts clean, so it always plays at its own pitch, whichever one you had before. Decay does what it says: Aluminium Foil now rings longer when you turn it up, and PVC Pipe stays in tune at long decays. With Decay below 100%, Aluminium Foil, Car Body Panel, Corrugated Tin Roof, Ice Sheet and Metal Barrel sound a little different, up to about 4 dB quieter at 50%. At their usual settings, all twenty materials sound as they did.]]></changelog>
+        <source main="main">https://raw.githubusercontent.com/KallumS/Reverberator/bede17d21baed1fc4e54250360f79fd4b2c0f5ef/Reverberator.jsfx</source>
+      </version>
       <metadata>
         <description><![CDATA[{\pard Reverberator\par
 A reverb that sends your sound through odd materials instead of a room, the way a plate reverb sends it through a sheet of steel.\par
